@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tax-Free Investment (TFSA) Calculator — South Africa (with Inflation Toggle)</title>
+  <style>
+    :root{
+      --navy:#12284e; --navy-700:#0e2142; --blue:#1f3b82; --teal:#10bcd6;
+      --bg:#f5f7fb; --card:#ffffff; --muted:#6b7280; --border:#e6e8ef;
+      --good:#0f6b26; --good-bg:#c6f0cc; --warn:#b42318; --warn-bg:#fdecea;
+      --amb:#8a6100; --amb-bg:#ffe8b3;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--bg);color:#111827;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial}
+    .wrap{max-width:1200px;margin:28px auto;padding:0 16px}
+    .panel{background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 1px 1px rgba(0,0,0,.03)}
+    .panel-head{background:var(--navy);color:#fff;border-radius:12px 12px 0 0;padding:12px 16px;font-weight:600;letter-spacing:.3px;display:flex;align-items:center;justify-content:space-between}
+    .panel-body{padding:16px}
+    .grid{display:grid;gap:12px}
+    @media(min-width:980px){.grid{grid-template-columns:1fr 1fr}}
+    label{display:block;font-size:12px;color:#6b7280;margin-bottom:6px}
+    .field{position:relative}
+    .unit{position:absolute;right:10px;top:35px;color:#6b7280;font-size:12px}
+    input[type="number"],select{width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;background:#fff;font-size:14px}
+    input.invalid{ border:2px solid #b42318; background: var(--warn-bg); }
+    .helper{font-size:12px;color:#6b7280;margin-top:6px}
+    .note{font-size:12px;color:#374151;background:#f3f4f6;border:1px solid #e5e7eb;border-radius:8px;padding:10px}
+    .input-affix{display:flex;align-items:center;gap:6px}
+    .input-affix .prefix{color:#6b7280;font-size:14px;flex:0 0 auto}
+    .input-affix input{flex:1 1 auto}
+    .kpis{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .tile{background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px;min-height:70px;transition:background .2s,color .2s,border-color .2s}
+    .tile .t{font-size:12px;color:#6b7280} .tile .v{font-weight:600}
+    .badge{display:inline-block;font-size:11px;padding:2px 6px;border-radius:5px;border:1px solid var(--border);background:#f3f4f6;color:#374151;margin-left:8px}
+    .chart-wrap{ width:100%; height:320px; }
+    .chart-wrap.tall{ height:360px; }
+    .chart-wrap canvas{ width:100% !important; height:100% !important; display:block; }
+    table{width:100%;border-collapse:collapse;border:1px solid var(--border)}
+    thead{background:var(--navy);color:#fff}
+    th, td{padding:10px 12px;border-bottom:1px solid var(--border);font-size:13px}
+    th{text-align:left;font-weight:600}
+    tbody tr:nth-child(even){background:#f9fafb}
+    #err{display:none;background:#fdecea;border:1px solid #f5c6c6;color:#b42318;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:13px}
+    .btn{font-size:12px;padding:6px 10px;border-radius:6px;border:1px solid #2a3b60;background:#1f3b82;color:#fff;cursor:pointer}
+    .btn.secondary{border-color:#d1d5db;background:#fff;color:#111827}
+    .toggle{display:flex;align-items:center;gap:10px}
+    .toggle input[type="checkbox"]{width:46px;height:24px;appearance:none;background:#d1d5db;border-radius:999px;position:relative;outline:none;cursor:pointer;transition:background .2s}
+    .toggle input[type="checkbox"]::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;background:#fff;border-radius:50%;transition:left .2s}
+    .toggle input[type="checkbox"]:checked{background:#10bcd6}
+    .toggle input[type="checkbox"]:checked::after{left:25px}
+    .muted{color:#6b7280}
+    /* Print */
+    .break-before{ break-before: page; page-break-before: always; }
+    .avoid-break{ break-inside: avoid; page-break-inside: avoid; }
+    @media print {
+      @page { size: A4; margin: 10mm; }
+      html,body{ font-size: 13px; }
+      .wrap{max-width:100%;margin:0;padding:0}
+      .panel-head{padding:8px 10px}
+      .panel-body{padding:10px}
+      .grid{grid-template-columns:1fr 1fr !important; gap:8px}
+      .kpis{grid-template-columns:1fr 1fr; gap:8px}
+      .tile{padding:8px;min-height:auto}
+      input, select{padding:6px;font-size:12px}
+      label{font-size:11px}
+      .chart-wrap{height:260px}
+      .panel{ break-inside: avoid; page-break-inside: avoid; }
+      .no-print { display:none !important; }
+      *{ -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      #page2, #page3 { break-before: page; page-break-before: always; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+</head>
+<body>
+  <div class="wrap">
+    <!-- PAGE 1: INPUTS -->
+    <section class="panel avoid-break" id="page1a">
+      <div class="panel-head">
+        <span>TAX-FREE INVESTMENT (TFSA) CALCULATOR — SOUTH AFRICA</span>
+        <div class="no-print" style="display:flex;align-items:center;gap:8px">
+          <button id="dlPdf" class="btn">Download PDF</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="grid">
+          <div class="field">
+            <label>Starting TFSA balance (current value)</label>
+            <div class="input-affix">
+              <span class="prefix">R</span>
+              <input type="number" id="startBalance" value="0" step="100" min="0">
+            </div>
+            <div class="helper">Your current TFSA value (contributions + growth).</div>
+          </div>
+
+          <div class="field">
+            <label>Lifetime contributions to date (counts toward R500,000 cap)</label>
+            <div class="input-affix">
+              <span class="prefix">R</span>
+              <input type="number" id="lifetimeToDate" value="0" step="100" min="0">
+            </div>
+            <div class="helper">Total paid in so far <em>(exclude growth)</em>.</div>
+          </div>
+
+          <div class="field">
+            <label>Contributed this tax year so far (since 1 March)</label>
+            <div class="input-affix">
+              <span class="prefix">R</span>
+              <input type="number" id="ytdThisTaxYear" value="0" step="100" min="0">
+            </div>
+            <div class="helper">Must be ≤ R46,000 for the current tax year.</div>
+          </div>
+
+          <div class="field">
+            <label>Monthly contribution (max R3,833.33)</label>
+            <div class="input-affix">
+              <span class="prefix">R</span>
+              <input type="number" id="monthlyContribution" value="3833.33" step="50" min="0" max="3833.33">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Expected annual return (nominal, compounded monthly, <strong>net of fees</strong>)</label>
+            <input type="number" id="annualReturn" value="10" step="0.1" min="0" max="30">
+            <span class="unit">%</span>
+          </div>
+
+          <div class="field">
+            <label>Projection horizon</label>
+            <input type="number" id="years" value="20" step="1" min="1">
+            <span class="unit">years</span>
+          </div>
+
+          <!-- Inflation toggle -->
+          <div class="field">
+            <label>Inflation adjustment <span class="muted">(show results in today's rands)</span></label>
+            <div class="toggle">
+              <input type="checkbox" id="inflToggle" checked>
+              <div class="input-affix" style="flex:1">
+                <span class="prefix">%</span>
+                <input type="number" id="inflRate" value="4" step="0.1" min="0" max="20">
+              </div>
+            </div>
+            <div class="helper">When ON, balances and growth are deflated by the inflation rate to reflect purchasing power in today's rands.</div>
+          </div>
+        </div>
+        <div id="capsNote" class="helper" style="margin-top:6px">
+          Caps enforced: <strong>R46,000/year</strong> (about R3,833.33/month) and <strong>R500,000 lifetime</strong>. Contributions stop when caps are reached; growth continues.
+          <span id="inflBadge" class="badge" style="display:none">Inflation-adjusted</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 1: RESULTS (still on page 1) -->
+    <section class="panel avoid-break" id="page1b">
+      <div class="panel-head">
+        <span>RESULTS</span>
+      </div>
+      <div class="panel-body">
+        <div id="err"></div>
+
+        <div class="kpis">
+          <div class="tile">
+            <div class="t">Final balance at end of projection <span id="finalBadge" class="badge" style="display:none">Today's rands</span></div>
+            <div class="v" id="finalBalance">—</div>
+            <div class="t">Assumes monthly compounding and caps enforced</div>
+          </div>
+          <div class="tile">
+            <div class="t">Total contributions made (over projection)</div>
+            <div class="v" id="totalContrib">—</div>
+            <div class="t">Includes any remaining allowance this tax year</div>
+          </div>
+        </div>
+
+        <div class="kpis" style="margin-top:10px">
+          <div class="tile">
+            <div class="t">Annual cap remaining — current tax year</div>
+            <div class="v" id="annualRemain">—</div>
+            <div class="t" id="annualNote"></div>
+          </div>
+          <div class="tile">
+            <div class="t">Total growth (interest) earned</div>
+            <div class="v" id="totalGrowth">—</div>
+            <div class="t"><span id="growthNote">Final − starting − contributions</span></div>
+          </div>
+        </div>
+
+        <div class="kpis" style="margin-top:10px">
+          <div class="tile" id="stopTile">
+            <div class="t">Contribution stop (<strong>R500,000 cap</strong>)</div>
+            <div class="v" id="stopDate">—</div>
+            <div class="t" id="stopNote">When lifetime cap is reached (if applicable)</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: CHARTS + DISCLOSURE -->
+    <section class="panel break-before" id="page2">
+      <div class="panel-head"><span>CHARTS</span></div>
+      <div class="panel-body">
+        <div class="keep-together">
+          <h4 style="margin:0 0 6px">Year-end Balance Over Time <span id="chartBadge" class="badge" style="display:none">Today's rands</span></h4>
+          <div class="chart-wrap tall">
+            <canvas id="balChart"></canvas>
+          </div>
+        </div>
+        <div class="keep-together" style="margin-top:12px">
+          <div class="chart-wrap">
+            <canvas id="mixChart"></canvas>
+          </div>
+        </div>
+        <div class="note" style="margin-top:12px">
+          <strong>Important:</strong> The South African TFSA limits are currently R46,000 per tax year (1 March – 28/29 Feb), capped at about R3,833.33 per month, and a lifetime contribution cap of R500,000. The caps apply to <em>contributions only</em> — not to investment growth. This calculator enforces the monthly and annual caps, and automatically stops contributions once the lifetime cap is reached, while allowing the investment to continue compounding.
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 3+: TABLE -->
+    <section class="panel break-before" id="page3">
+      <div class="panel-head"><span>BY TAX YEAR</span></div>
+      <div class="panel-body">
+        <div style="overflow:auto">
+          <table id="yearTable">
+            <thead>
+              <tr>
+                <th>Tax year</th>
+                <th>Contributions</th>
+                <th>Growth</th>
+                <th>Year-end balance</th>
+                <th>Cumulative lifetime contributions</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const ANNUAL_CAP = 46000;
+    const MONTHLY_CAP = 46000/12;
+    const LIFETIME_CAP = 500000;
+
+    const fmtCur = (n)=>{ 
+      try{ return new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR',minimumFractionDigits:2,maximumFractionDigits:2}).format(isFinite(n)?n:0); }
+      catch(e){ const v = isFinite(n)?n:0; return 'R ' + (Math.round(v*100)/100).toFixed(2); } 
+    };
+    const el = (id)=> document.getElementById(id);
+    let stackedBar=null, pieChart=null;
+
+    // Marker plugin for lifetime cap
+    const capMarker = {
+      id: 'capMarker',
+      afterDatasetsDraw(chart, args, pluginOptions) {
+        const idx = pluginOptions?.index;
+        if (idx === undefined || idx === null || idx < 0) return;
+        const { ctx, chartArea, scales } = chart;
+        if (!chartArea || !scales?.x) return;
+        const xPos = scales.x.getPixelForValue(idx);
+        ctx.save();
+        ctx.strokeStyle = '#b42318';
+        ctx.setLineDash([6,4]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(xPos, chartArea.top);
+        ctx.lineTo(xPos, chartArea.bottom);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#b42318';
+        ctx.font = '12px system-ui, -apple-system, Segoe UI, Roboto, Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('Lifetime cap hit', xPos, chartArea.top + 12);
+        ctx.restore();
+      }
+    };
+
+    function getTaxYearFor(date){
+      const y = date.getFullYear();
+      const m = date.getMonth();
+      const startYear = (m >= 2) ? y : y-1;
+      const start = new Date(startYear, 2, 1);
+      const end = new Date(startYear+1, 1, 28);
+      const label = `${start.getFullYear()}/${String((start.getFullYear()+1)%100).padStart(2,'0')}`;
+      return {start, end, label};
+    }
+
+    function simulate(){
+      const errBox = el('err'); errBox.style.display='none'; errBox.textContent='';
+      const startBal = Math.max(parseFloat(el('startBalance').value)||0, 0);
+      const lifetimeToDate = Math.max(parseFloat(el('lifetimeToDate').value)||0, 0);
+      const ytdThisTaxYear = Math.max(parseFloat(el('ytdThisTaxYear').value)||0, 0);
+      const monthlyRaw = Math.max(parseFloat(el('monthlyContribution').value)||0, 0);
+      const displayedMonthlyCap = parseFloat(MONTHLY_CAP.toFixed(2));
+      const monthly = Math.max(
+        Math.min(
+          Math.abs(monthlyRaw - displayedMonthlyCap) < 0.011 ? MONTHLY_CAP : monthlyRaw,
+          MONTHLY_CAP
+        ),
+        0
+      );
+      const annRet = Math.max(parseFloat(el('annualReturn').value)||0, 0);
+      const years = Math.max(parseInt(el('years').value)||1, 1);
+
+      const inflOn = !!el('inflToggle')?.checked;
+      const inflRate = Math.max(parseFloat(el('inflRate')?.value)||0, 0);
+
+      const monthlyInput = el('monthlyContribution');
+      const ytdInput = el('ytdThisTaxYear');
+      const lifeInput = el('lifetimeToDate');
+      monthlyInput.classList.remove('invalid'); ytdInput.classList.remove('invalid'); lifeInput.classList.remove('invalid');
+
+      let hasError = false;
+      if ((parseFloat(el('monthlyContribution').value)||0) > MONTHLY_CAP){
+        monthlyInput.classList.add('invalid'); hasError = true;
+        errBox.style.display='block'; errBox.textContent = 'Monthly contribution cannot exceed the current TFSA monthly equivalent of about R3,833.33.';
+      }
+      if (ytdThisTaxYear > ANNUAL_CAP){
+        ytdInput.classList.add('invalid'); hasError = true;
+        errBox.style.display='block'; errBox.textContent = '“Contributed this tax year” must be ≤ R46,000.';
+      }
+      if (lifetimeToDate > LIFETIME_CAP){
+        lifeInput.classList.add('invalid');
+        errBox.style.display='block'; errBox.textContent = 'Lifetime contributions already exceed the R500,000 cap. Further contributions are disabled; growth will continue.';
+      }
+      if (hasError){ return null; }
+
+      const now = new Date();
+      const startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+      const tax = getTaxYearFor(startDate);
+      let taxYearYTD = Math.min(ytdThisTaxYear, ANNUAL_CAP);
+      let lifeCum = Math.min(lifetimeToDate, LIFETIME_CAP);
+      let bal = startBal;
+      const mRate = Math.pow(1 + (annRet/100), 1/12) - 1;
+      const totalMonths = years * 12;
+
+      // For inflation-adjusted (real) tracking
+      const mInfl = Math.pow(1 + (inflRate/100), 1/12) - 1;
+      const mReal = ((1 + mRate) / (1 + mInfl)) - 1;
+      let balR = startBal;
+      let realContribCum = 0;
+
+      const yearRows = [];
+      let curTaxLabel = tax.label;
+      let contribThisYear = 0;
+      let growthThisYear = 0;
+      let contribThisYearR = 0;
+      let growthThisYearR = 0;
+
+      let stopDateStr = 'Not within horizon';
+      let reachedLifetime = lifeCum >= LIFETIME_CAP;
+
+      let cumContrib = 0;
+      let cumGrowth = 0;
+      let cumContribR = 0;
+      let cumGrowthR = 0;
+
+      for (let i=0; i<totalMonths; i++){
+        const d = new Date(startDate.getFullYear(), startDate.getMonth()+i, 1);
+        const lbl = getTaxYearFor(d).label;
+        if (lbl !== curTaxLabel){
+          yearRows.push({
+            label: curTaxLabel,
+            contrib: contribThisYear,
+            growth: growthThisYear,
+            endBal: bal,
+            lifeCum: lifeCum,
+            contribR: contribThisYearR,
+            growthR: growthThisYearR,
+            endBalR: balR,
+            cumContrib, cumGrowth, cumContribR, cumGrowthR
+          });
+          curTaxLabel = lbl;
+          contribThisYear = 0;
+          growthThisYear = 0;
+          contribThisYearR = 0;
+          growthThisYearR = 0;
+          taxYearYTD = 0;
+        }
+
+        const remainingAnnual = Math.max(ANNUAL_CAP - taxYearYTD, 0);
+        const remainingLife = Math.max(LIFETIME_CAP - lifeCum, 0);
+        let allow = reachedLifetime ? 0 : Math.min(monthly, MONTHLY_CAP, remainingAnnual, remainingLife);
+
+        // Nominal contribution
+        bal += allow;
+        contribThisYear += allow;
+        taxYearYTD += allow;
+        lifeCum += allow;
+        cumContrib += allow;
+
+        if (!reachedLifetime && lifeCum >= LIFETIME_CAP){
+          reachedLifetime = true;
+          const m = d.getMonth(); const y = d.getFullYear();
+          stopDateStr = `${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m]} ${y}`;
+        }
+
+        // Nominal growth
+        const before = bal;
+        bal *= (1 + mRate);
+        const growth = Math.max(bal - before, 0);
+        growthThisYear += growth;
+        cumGrowth += growth;
+
+        // Real (inflation-adjusted) tracking
+        // Monthly real growth on prior real balance
+        const prevBalR = balR;
+        balR = balR * (1 + mReal);
+        const growthR = Math.max(prevBalR * mReal, 0);
+        growthThisYearR += growthR;
+        cumGrowthR += growthR;
+
+        // End-of-month contribution discounted to today
+        const contribR = allow / Math.pow(1 + mInfl, i+1);
+        balR += contribR;
+        contribThisYearR += contribR;
+        realContribCum += contribR;
+        cumContribR += contribR;
+      }
+      // push last year
+      yearRows.push({
+        label: curTaxLabel,
+        contrib: contribThisYear,
+        growth: growthThisYear,
+        endBal: bal,
+        lifeCum: lifeCum,
+        contribR: contribThisYearR,
+        growthR: growthThisYearR,
+        endBalR: balR,
+        cumContrib, cumGrowth, cumContribR, cumGrowthR
+      });
+
+      const totalContrib = yearRows.reduce((s,r)=> s + r.contrib, 0);
+      const totalGrowth = yearRows.reduce((s,r)=> s + r.growth, 0);
+
+      const totalContribR = yearRows.reduce((s,r)=> s + r.contribR, 0);
+      const totalGrowthR = yearRows.reduce((s,r)=> s + r.growthR, 0);
+
+      const annualRemainingNow = Math.max(ANNUAL_CAP - ytdThisTaxYear, 0);
+
+      return {
+        rows: yearRows,
+        finalBalance: bal,
+        totalContrib,
+        totalGrowth,
+        finalBalanceR: balR,
+        totalContribR,
+        totalGrowthR,
+        startBal,
+        lifetimeFinal: lifeCum,
+        stopDateStr,
+        annualRemainingNow,
+        reachedLifetime,
+        inflOn
+      };
+    }
+
+    function render(){
+      const res = simulate();
+      if (!res) return;
+
+      const useReal = !!res.inflOn;
+      el('inflBadge').style.display = useReal ? 'inline-block' : 'none';
+      el('finalBadge').style.display = useReal ? 'inline-block' : 'none';
+      el('chartBadge').style.display = useReal ? 'inline-block' : 'none';
+
+      // KPIs
+      const finalVal = useReal ? res.finalBalanceR : res.finalBalance;
+      el('finalBalance').textContent = fmtCur(finalVal);
+      el('totalContrib').textContent = useReal ? (fmtCur(res.totalContrib) + ' (nominal)') : fmtCur(res.totalContrib);
+      const growthVal = useReal ? res.totalGrowthR : res.totalGrowth;
+      el('totalGrowth').textContent = fmtCur(growthVal);
+      el('annualRemain').textContent = fmtCur(res.annualRemainingNow);
+      el('annualNote').textContent = 'Remaining allowance based on “Contributed this tax year so far”.';
+      el('growthNote').textContent = useReal ? 'Inflation-adjusted: Final (real) − starting − discounted contributions' : 'Final − starting − contributions';
+
+      // Stop tile
+      const stopNote = el('stopNote');
+      if (res.reachedLifetime){
+        el('stopDate').textContent = res.stopDateStr;
+        stopNote.textContent = 'Status: Cap reached — contributions stop automatically; growth continues.';
+      } else {
+        el('stopDate').textContent = 'Not within horizon';
+        const remain = Math.max(LIFETIME_CAP - res.lifetimeFinal, 0);
+        stopNote.textContent = 'Status: Cap not reached — remaining to R500,000 cap: ' + fmtCur(remain) + '.';
+      }
+
+      // Table
+      const tbody = document.querySelector('#yearTable tbody');
+      tbody.innerHTML='';
+      res.rows.forEach(r=>{
+        const tr = document.createElement('tr');
+        const endBalDisp = useReal ? r.endBalR : r.endBal;
+        const contribDisp = useReal ? r.contribR : r.contrib;
+        const growthDisp = useReal ? r.growthR : r.growth;
+        tr.innerHTML = `
+          <td>${r.label}</td>
+          <td>${fmtCur(contribDisp)}</td>
+          <td>${fmtCur(growthDisp)}</td>
+          <td>${fmtCur(endBalDisp)}</td>
+          <td>${fmtCur(r.lifeCum)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Build cumulative series for stacked chart
+      const labels = res.rows.map(r=> r.label);
+      const startSeries = labels.map(_ => res.startBal);
+      const contribSeries = (function(){ let acc=0; return res.rows.map(r=> (acc += (useReal ? r.contribR : r.contrib))); })();
+      const growthSeries  = (function(){ let acc=0; return res.rows.map(r=> (acc += (useReal ? r.growthR  : r.growth )));  })();
+
+      // Find first year that hits lifetime cap
+      const capHitIndex = res.rows.findIndex(r => r.lifeCum >= LIFETIME_CAP);
+
+      // Charts
+      if (typeof Chart !== 'undefined'){
+        const ctxB = document.getElementById('balChart').getContext('2d');
+        if (stackedBar) try{ stackedBar.destroy(); }catch(e){}
+        stackedBar = new Chart(ctxB, {
+          type:'bar',
+          data:{ labels, datasets:[
+            {label:'Starting Balance',       data:startSeries,   backgroundColor:'#0b1b35'},
+            {label:'Contributions (to date)',data:contribSeries, backgroundColor:'#243f78'},
+            {label:'Growth (to date)',       data:growthSeries,  backgroundColor:'#10bcd6'}
+          ]},
+          options:{ responsive:true, maintainAspectRatio:false,
+            scales:{ x:{ stacked:true }, y:{ stacked:true, ticks:{ callback:(v)=> new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR',maximumFractionDigits:0}).format(v) } } },
+            plugins:{ 
+              legend:{ display:false },
+              capMarker:{ index: capHitIndex },
+              tooltip:{ callbacks:{ footer: (items)=>{
+                if (!items || !items.length) return '';
+                const i = items[0].dataIndex;
+                return (capHitIndex === i) ? '⟶ Lifetime contribution cap reached this year' : '';
+              }}}
+            }
+          },
+          plugins:[capMarker]
+        });
+
+        const ctxP = document.getElementById('mixChart').getContext('2d');
+        if (pieChart) try{ pieChart.destroy(); }catch(e){}
+        const endContrib = contribSeries.at(-1) || 0;
+        const endGrowth  = growthSeries.at(-1) || 0;
+        pieChart = new Chart(ctxP, {
+          type:'pie',
+          data:{ labels:[useReal ? 'Growth (real)' : 'Growth','Contributions', 'Starting Balance'],
+                 datasets:[{ data:[endGrowth, endContrib, res.startBal],
+                             backgroundColor:['#10bcd6','#243f78','#0b1b35'] }] },
+          options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom', labels:{ usePointStyle:true, boxWidth:10, padding:8 } } } }
+        });
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', ()=>{
+      document.getElementById('dlPdf')?.addEventListener('click', ()=> window.print());
+      document.querySelectorAll('input, select').forEach(i=> i.addEventListener('input', render));
+      const ready = setInterval(()=>{ if (window.Chart){ clearInterval(ready); render(); } }, 30);
+    });
+  </script>
+</body>
+</html>
